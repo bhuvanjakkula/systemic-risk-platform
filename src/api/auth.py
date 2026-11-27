@@ -1,22 +1,26 @@
 """Local mobile/password accounts and revocable, opaque sessions."""
 from contextlib import contextmanager
+from email.message import EmailMessage
 import hashlib
 import hmac
 import os
 from pathlib import Path
 import re
 import secrets
+import smtplib
 import sqlite3
 import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix='/auth', tags=['Accounts'])
 COOKIE = 'srp_session'
 SESSION_SECONDS = 8 * 60 * 60
+RESET_TOKEN_SECONDS = 60 * 60
+SUPPORT_EMAIL = 'contact@apolloaiglobalcompany.com'
 ROOT = Path(__file__).resolve().parents[2]
 
 @contextmanager
@@ -40,6 +44,9 @@ def database():
           selected_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS attempts (
           bucket TEXT PRIMARY KEY, started_at INTEGER NOT NULL, count INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS password_resets (
+          token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
+          email TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
         ''')
         # Seed owner account if in Vercel or cloud/production environment
         if os.environ.get('VERCEL') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME') or os.environ.get('SEED_OWNER'):
@@ -217,6 +224,136 @@ def me(request: Request):
     return {'mobile': identifier, 'mobile_verified': False}
 
 
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    email: str = Field(min_length=5, max_length=254)
+
+    @field_validator('email')
+    @classmethod
+    def validate_email(cls, value):
+        value = value.strip().lower()
+        if '@' not in value:
+            raise ValueError('Enter your registered email address')
+        return normalize_identifier(value)
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    token: SecretStr = Field(min_length=20, max_length=128)
+    new_password: SecretStr = Field(min_length=12, max_length=128)
+    confirm_password: SecretStr = Field(min_length=12, max_length=128)
+
+
+def _send_reset_email(to_email: str, reset_link: str) -> bool:
+    host = os.environ.get('SMTP_HOST', '').strip()
+    user = os.environ.get('SMTP_USER', '').strip()
+    password = os.environ.get('SMTP_PASS', '').strip()
+    if not host or not user or not password:
+        return False
+    port = int(os.environ.get('SMTP_PORT', '587'))
+    sender = os.environ.get('SMTP_FROM', SUPPORT_EMAIL).strip() or SUPPORT_EMAIL
+    msg = EmailMessage()
+    msg['Subject'] = 'Systemic Risk Platform — Update Your Password'
+    msg['From'] = sender
+    msg['To'] = to_email
+    msg.set_content(
+        f"Hello,\n\nWe received a request to update the password for your Systemic Risk Platform account ({to_email}).\n\n"
+        f"Use the link below to set your new password (valid for 60 minutes):\n{reset_link}\n\n"
+        f"If you did not request this, you can safely ignore this message or contact {SUPPORT_EMAIL}.\n"
+    )
+    try:
+        with smtplib.SMTP(host, port, timeout=10) as server:
+            server.starttls()
+            server.login(user, password)
+            server.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
+@router.post('/forgot-password')
+def forgot_password(body: ForgotPasswordRequest, request: Request):
+    throttle(request, 'reset:' + body.email)
+    with database() as db:
+        row = db.execute('SELECT id, mobile FROM users WHERE mobile=?', (body.email,)).fetchone()
+    if not row:
+        raise HTTPException(404, 'No registered account was found for that email address. Please check the email or create an account.')
+    token = secrets.token_urlsafe(32)
+    now = int(time.time())
+    expires_at = now + RESET_TOKEN_SECONDS
+    with database() as db:
+        db.execute('DELETE FROM password_resets WHERE user_id=? OR expires_at <= ?', (row['id'], now))
+        db.execute(
+            'INSERT INTO password_resets(token_hash, user_id, email, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)',
+            (fingerprint(token), row['id'], body.email, expires_at),
+        )
+    proto = request.headers.get('x-forwarded-proto') or request.url.scheme
+    host = request.headers.get('x-forwarded-host') or request.url.netloc
+    reset_link = f'{proto}://{host}/reset-password?token={token}'
+    email_sent = _send_reset_email(body.email, reset_link)
+    return {
+        'ok': True,
+        'email': body.email,
+        'email_sent': email_sent,
+        'reset_link': reset_link,
+        'expires_in_minutes': RESET_TOKEN_SECONDS // 60,
+        'support_email': SUPPORT_EMAIL,
+        'message': (
+            f'A password update link has been sent to {body.email}. You can also open it directly below.'
+            if email_sent
+            else f'Your password update link for {body.email} is ready below (valid for 60 minutes).'
+        ),
+    }
+
+
+@router.get('/reset-password/verify')
+def verify_reset_token(token: str):
+    if not token or len(token) < 20 or len(token) > 128:
+        raise HTTPException(400, 'This password update link is invalid or incomplete.')
+    with database() as db:
+        row = db.execute(
+            'SELECT email, expires_at, used_at FROM password_resets WHERE token_hash=?',
+            (fingerprint(token),),
+        ).fetchone()
+    if not row or row['used_at'] is not None or row['expires_at'] <= int(time.time()):
+        raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+    return {'valid': True, 'email': row['email']}
+
+
+@router.post('/reset-password')
+def reset_password(body: ResetPasswordRequest, request: Request):
+    throttle(request, 'reset-confirm')
+    new_pw = body.new_password.get_secret_value()
+    confirm_pw = body.confirm_password.get_secret_value()
+    if not hmac.compare_digest(new_pw, confirm_pw):
+        raise HTTPException(422, 'New password and confirmation password do not match.')
+    token_hash = fingerprint(body.token.get_secret_value())
+    now = int(time.time())
+    encoded = password_hash(new_pw)
+    with database() as db:
+        db.execute('BEGIN IMMEDIATE')
+        row = db.execute(
+            'SELECT user_id, email FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at>?',
+            (token_hash, now),
+        ).fetchone()
+        if not row:
+            raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+        consumed = db.execute(
+            'UPDATE password_resets SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?',
+            (now, token_hash, now),
+        )
+        if consumed.rowcount != 1:
+            raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+        db.execute('UPDATE users SET password_hash=? WHERE id=?', (encoded, row['user_id']))
+        db.execute('DELETE FROM sessions WHERE user_id=?', (row['user_id'],))
+    return {
+        'ok': True,
+        'email': row['email'],
+        'message': 'Your password has been updated. Please sign in with your new password.',
+        'redirect': '/signin',
+    }
+
+
 async def protect(request: Request, call_next):
     path = request.url.path
     # Non-simple custom header blocks browser cross-site form requests; no CORS is enabled.
@@ -227,7 +364,11 @@ async def protect(request: Request, call_next):
         valid_origins = {f'{request.url.scheme}://{request.url.netloc}', f'{proto}://{host}'}
         if request.headers.get('x-srp-request') != '1' or (origin and origin not in valid_origins) or request.headers.get('sec-fetch-site') == 'cross-site':
             return JSONResponse({'detail': 'Request origin could not be verified.'}, status_code=403)
-    public = path in ('/', '/signin', '/health', '/auth/signup', '/auth/signin', '/favicon.ico', '/plans', '/plans/catalog', '/owner/setup', '/auth/owner/setup')
+    public = path in (
+        '/', '/signin', '/health', '/auth/signup', '/auth/signin', '/favicon.ico',
+        '/plans', '/plans/catalog', '/owner/setup', '/auth/owner/setup',
+        '/reset-password', '/auth/forgot-password', '/auth/reset-password', '/auth/reset-password/verify',
+    )
     request.state.user = await run_in_threadpool(current_user, request)
     if not public and not request.state.user:
         if path in ('/dashboard', '/docs', '/redoc'):

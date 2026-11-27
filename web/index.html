@@ -1,29 +1,331 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Systemic Risk | Local Workbench</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Systemic Risk | Intelligence Workbench</title>
 <style>
-:root{font-family:Segoe UI,Arial,sans-serif;color:#dae8ef;background:#0b131c;color-scheme:dark}*{box-sizing:border-box}body{margin:0}header{padding:26px 5%;border-bottom:1px solid #243848;display:flex;justify-content:space-between;align-items:center}header strong{letter-spacing:3px;font-size:17px}header span,.muted{color:#8ea6b7}main{max-width:1320px;margin:auto;padding:32px}h1{font-size:40px;letter-spacing:-1.5px;margin:6px 0 12px}h2{font-size:20px;margin:0 0 18px}h3{font-size:15px}.eyebrow{font-size:12px;color:#6ddac1;letter-spacing:2px}.intro{max-width:750px;color:#9bb0c0;line-height:1.6}nav{display:flex;gap:10px;margin:26px 0;flex-wrap:wrap}button,a.button{border:1px solid #3c5669;background:#172a39;color:#deedf5;padding:11px 17px;border-radius:7px;cursor:pointer;text-decoration:none;font:inherit;font-size:14px}button:hover,button.active{background:#235d57;border-color:#65d5ba}button:disabled{opacity:.5;cursor:wait}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.panel,.stat{border:1px solid #263c4d;background:#111f2b;border-radius:12px;padding:23px;margin-bottom:18px}.stat b{font-size:32px;display:block;margin-top:10px;color:#73dcc4}.wide{display:grid;grid-template-columns:1fr 1.2fr;gap:20px}label{display:block;color:#a5bac9;font-size:13px;margin-bottom:14px}input,select,textarea{display:block;width:100%;background:#0c1720;border:1px solid #385063;color:#e5f1f7;padding:11px;border-radius:6px;margin-top:6px;font:inherit}input[type=checkbox]{display:inline;width:auto;margin-right:8px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:14px 10px;border-bottom:1px solid #294052}th{color:#90a9ba;font-size:12px}.scroll{overflow:auto}.alert{border-left:3px solid #f1be75;padding:12px 16px;background:#192934;margin:12px 0;line-height:1.5}.badge{font-size:12px;background:#253e4c;padding:6px 10px;border-radius:20px}.hidden{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;max-height:380px;overflow:auto}svg{width:100%;height:240px}#status{min-height:24px;color:#81ddc5}footer{color:#91a6b5;font-size:12px;padding:25px 0}a{color:#85decb}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row label{margin:0}.row select{width:auto}#error{color:#ffb8ae;margin:15px 0} @media(max-width:800px){.grid,.wide{grid-template-columns:1fr}main{padding:20px}h1{font-size:30px}header span{display:none}}
-</style>
-<header><strong>SYSTEMIC / RISK</strong><div class="row"><span>LOCAL RESEARCH WORKBENCH <span class="badge">Synthetic demo</span></span><button id="signout">Sign out</button></div></header>
-<main><div class="eyebrow">INTELLIGENCE · SIMULATION · GOVERNANCE</div><h1>See stress. Test the response.</h1><p class="intro">Explore bank vulnerabilities, compare AI-driven run scenarios, and inspect the costs behind a policy threshold. Illustrative models and synthetic observations; every intervention remains a human decision.</p>
-<nav aria-label="Workbench"><a class="button" href="/inquiry">Risk experiments</a><a class="button" href="/enterprise">Enterprise tools</a><button class="active" data-tab="overview">Risk overview</button><button data-tab="twin">Digital twin</button><button data-tab="policy">Policy laboratory</button><button data-tab="reports">Report import</button><a class="button" href="/docs" target="_blank">API documentation ↗</a></nav><div id="error" role="alert"></div><div id="status" role="status">Connecting to local engine…</div>
-<section id="overview"><div class="row"><label>Scenario<select id="stress"><option value="true">Stressed</option><option value="false">Baseline</option></select></label><button id="scan">Refresh scan</button><button id="export" title="Download scan results as a JSON file">Download scan results</button></div><br><div class="grid"><div class="stat">Institutions monitored<b id="banksCount">—</b></div><div class="stat">Risk signals<b id="riskCount">—</b></div><div class="stat">Governance signals<b id="govCount">—</b></div></div><div class="panel"><h2>Institution watchlist</h2><div class="scroll"><table><thead><tr><th>INSTITUTION</th><th>ASSETS</th><th>CAPITAL / ASSETS</th><th>LCR</th><th>UNINSURED SHARE</th></tr></thead><tbody id="bankRows"></tbody></table></div></div><div class="wide"><div class="panel"><h2>Risk signals</h2><div id="alerts"></div></div><div class="panel"><h2>Governance monitor</h2><div id="governance"></div></div></div></section>
-<section id="twin" class="hidden"><div class="wide"><div class="panel"><h2>Run a stress experiment</h2><label>Initial bank<select id="shock"></select></label><label>Rumor intensity (0–1)<input id="rumor" type="number" min="0" max="1" step="0.05" value="0.85"></label><p class="muted">Uses the scenario selected in Risk overview. Compare identical inputs with AI herding switched on and off.</p><button id="simulate">Run digital twin</button></div><div class="panel"><h2>Aggregate deposit trajectory</h2><div id="twinChart">Run an experiment to see the comparison.</div><div id="twinSummary"></div></div></div></section>
-<section id="policy" class="hidden"><div class="wide"><div class="panel"><h2>Asymmetric cost model</h2><p class="muted">Enter a hypothetical probability separately from scan scores. Costs share one user-defined unit.</p><div class="grid"><label>Crisis probability<input id="probability" type="number" value="0.35" min="0" max="1" step="0.01"></label><label>Uncertainty ±<input id="uncertainty" type="number" value="0.1" min="0" max="1" step="0.01"></label><label>Audit cost<input id="audit_cost" type="number" value="2" min="0"></label></div><div class="grid"><label>False alarm cost<input id="false_positive" type="number" value="10" min="0"></label><label>Missed crisis cost<input id="false_negative" type="number" value="100" min="0"></label><label>Justified action cost<input id="true_positive" type="number" value="5" min="0"></label><label>Correct inaction cost<input id="true_negative" type="number" value="0" min="0"></label><label>Fiscal overhead<input id="fiscal_cost" type="number" value="0" min="0"></label><label>Moral hazard overhead<input id="moral_hazard_cost" type="number" value="0" min="0"></label></div><label><input id="evidence_verified" type="checkbox">Independent evidence verified</label><label><input id="commitment" type="checkbox">Policy commitment approved</label><label><input id="model_validated" type="checkbox">Probability model independently validated</label><label><input id="data_fresh" type="checkbox" checked>Observations are fresh</label><label><input id="collateral_eligible" type="checkbox">Collateral and facility eligibility reviewed</label><button id="evaluate">Evaluate policy</button></div><div class="panel"><h2>Expected loss curves</h2><div id="costChart"></div><div id="policySummary"></div></div></div><div class="panel"><h2>Validation-set threshold selection</h2><p class="muted">Paste labeled validation predictions. This selects a cutoff and reports Brier score and reliability bins; it does not fit or certify a probability model. Use a separate test set for final assessment.</p><label>JSON predictions and outcomes<textarea id="calibration" rows="4">{"probabilities":[0.05,0.15,0.3,0.6,0.8,0.95],"outcomes":[0,0,1,0,1,1]}</textarea></label><button id="calibrate">Compare thresholds</button><pre id="calibrationResult"></pre></div></section>
-<section id="reports" class="hidden"><div class="panel"><h2>Import normalized bank reports</h2><p class="muted">Supply consistent units within each row. This local parser calculates ratios from your values; it is not an official regulatory filing connector. Imported rows remain separate from the synthetic scan.</p><label>CSV file<input id="csvFile" type="file" accept=".csv,text/csv"></label><label>CSV data<textarea id="csv" rows="7">bank_id,as_of,currency,liquid_assets,stressed_outflows,capital,rwa
-EXAMPLE,2026-09-24,USD,120,100,15,100</textarea></label><button id="import">Validate and calculate</button><pre id="reportResult"></pre></div><div class="panel"><h2>Production dependencies</h2><p class="muted">Pending: an agreed reporting jurisdiction and source mapping, institutional identity provider and access policies, confidential interbank data agreements, reviewed MPC/federated architecture, independently audited zero-knowledge circuits, and external model validation. The current attestation endpoint is only a demonstration consistency check.</p></div></section>
-<footer>Runs on your computer · No external page assets · No automatic financial actions · <a href="/docs">Explore all endpoints</a></footer></main>
+:root{font-family:Segoe UI,Arial,sans-serif;color:#dae8ef;background:#0b131c;color-scheme:dark}*{box-sizing:border-box}body{margin:0}header{padding:22px 5%;border-bottom:1px solid #243848;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}header strong{letter-spacing:3px;font-size:17px}header span,.muted{color:#8ea6b7}main{max-width:1360px;margin:auto;padding:30px}h1{font-size:38px;letter-spacing:-1.4px;margin:6px 0 12px}h2{font-size:19px;margin:0 0 16px}h3{font-size:15px;margin:0 0 10px}.eyebrow{font-size:12px;color:#6ddac1;letter-spacing:2px}.intro{max-width:820px;color:#9bb0c0;line-height:1.6}nav{display:flex;gap:8px;margin:24px 0;flex-wrap:wrap}button,a.button{border:1px solid #3c5669;background:#172a39;color:#deedf5;padding:10px 15px;border-radius:7px;cursor:pointer;text-decoration:none;font:inherit;font-size:13.5px;display:inline-flex;align-items:center;gap:6px}button:hover,a.button:hover,button.active{background:#235d57;border-color:#65d5ba;color:#f1fffb}button:disabled{opacity:.5;cursor:wait}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.panel,.stat{border:1px solid #263c4d;background:#111f2b;border-radius:12px;padding:22px;margin-bottom:18px}.stat b{font-size:28px;display:block;margin-top:8px;color:#73dcc4}.wide{display:grid;grid-template-columns:1fr 1.25fr;gap:20px}label{display:block;color:#a5bac9;font-size:13px;margin-bottom:14px}input,select,textarea{display:block;width:100%;background:#0c1720;border:1px solid #385063;color:#e5f1f7;padding:10px;border-radius:6px;margin-top:6px;font:inherit}input[type=checkbox]{display:inline;width:auto;margin-right:8px}table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{text-align:left;padding:12px 10px;border-bottom:1px solid #294052}th{color:#90a9ba;font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}.scroll{overflow:auto}.alert{border-left:3px solid #f1be75;padding:12px 16px;background:#192934;margin:12px 0;line-height:1.5;border-radius:0 6px 6px 0}.alert.high{border-left-color:#ff7e79}.alert.ok{border-left-color:#73dcc4}.badge{font-size:11.5px;background:#253e4c;padding:5px 10px;border-radius:20px;display:inline-block}.badge.critical{background:#4d2024;color:#ffaba6}.badge.warning{background:#4a3919;color:#ffd588}.badge.pass{background:#1b4438;color:#8ae9cd}.hidden{display:none}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;max-height:380px;overflow:auto;background:#0c1720;padding:14px;border-radius:8px;border:1px solid #243848}svg{width:100%;height:260px;display:block}#status{min-height:24px;color:#81ddc5;font-size:13.5px;margin-bottom:14px}footer{color:#91a6b5;font-size:12.5px;padding:26px 0;border-top:1px solid #1f3241;margin-top:24px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}a{color:#85decb}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row label{margin:0}.row select{width:auto}.checks{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 16px}.checks label{margin:0;padding:7px 11px;border:1px solid #2f4859;border-radius:7px;background:#0d1923;cursor:pointer}#error{color:#ffb8ae;margin:12px 0;font-size:14px}@media(max-width:900px){.grid,.grid4,.wide{grid-template-columns:1fr}main{padding:18px}h1{font-size:28px}header span.hide-sm{display:none}}
+</style></head><body>
+<header><strong>SYSTEMIC / RISK</strong><div class="row"><span class="hide-sm">RISK INTELLIGENCE WORKBENCH <span class="badge">Live Engine</span></span><a class="button" href="/plans">Plans</a><a class="button" href="mailto:contact@apolloaiglobalcompany.com">Support</a><button id="signout">Sign out</button></div></header>
+<main><div class="eyebrow">INTELLIGENCE · CONTAGION NETWORK · MONTE CARLO · STRESS SUITE · ZK-LITE LEDGER · GOVERNANCE</div><h1>See stress. Test the response.</h1><p class="intro">Monitor institution vulnerabilities, simulate interbank default cascades, run correlated Monte Carlo tail-risk VaR/CVaR, execute multi-regime Basel III stress suites, verify ZK-lite solvency attestations on a hash-chained ledger, and compare AI-herding digital twins.</p>
+<nav aria-label="Workbench">
+  <button class="active" data-tab="overview">Risk overview</button>
+  <button data-tab="network">Contagion network</button>
+  <button data-tab="montecarlo">Monte Carlo VaR</button>
+  <button data-tab="stresssuite">Macro stress suite</button>
+  <button data-tab="ledger">ZK-Lite ledger</button>
+  <button data-tab="twin">Digital twin</button>
+  <button data-tab="policy">Policy laboratory</button>
+  <button data-tab="reports">Report import</button>
+  <a class="button" href="/inquiry">Risk experiments ↗</a>
+  <a class="button" href="/enterprise">Enterprise tools ↗</a>
+  <a class="button" href="/docs" target="_blank">API docs ↗</a>
+</nav>
+<div id="error" role="alert"></div><div id="status" role="status">Connecting to engine…</div>
+
+<section id="overview">
+  <div class="row"><label>Scenario<select id="stress"><option value="true">Stressed</option><option value="false">Baseline</option></select></label><button id="scan">Refresh scan</button><button id="export" title="Download scan results as a JSON file">Download scan results</button></div><br>
+  <div class="grid"><div class="stat">Institutions monitored<b id="banksCount">—</b></div><div class="stat">Risk signals<b id="riskCount">—</b></div><div class="stat">Governance signals<b id="govCount">—</b></div></div>
+  <div class="panel"><h2>Institution watchlist</h2><div class="scroll"><table><thead><tr><th>Institution</th><th>Assets</th><th>Capital / Assets</th><th>LCR</th><th>Uninsured Share</th><th>AI Vendor</th></tr></thead><tbody id="bankRows"></tbody></table></div></div>
+  <div class="wide"><div class="panel"><h2>Risk signals</h2><div id="alerts"></div></div><div class="panel"><h2>Governance monitor</h2><div id="governance"></div></div></div>
+</section>
+
+<section id="network" class="hidden">
+  <div class="wide">
+    <div class="panel">
+      <h2>Interbank Contagion &amp; PageRank Network</h2>
+      <p class="muted">Select one or more initial defaulting institutions and Loss Given Default (LGD) to simulate multi-round interbank default cascades and PageRank + betweenness systemic centrality.</p>
+      <label>Initial defaulting institutions</label>
+      <div id="networkDefaults" class="checks"></div>
+      <label>Loss Given Default (LGD, 0.05 – 1.0)<input id="netLgd" type="number" min="0.05" max="1" step="0.05" value="0.40"></label>
+      <div class="row"><button id="runNetwork">Run contagion cascade</button><button id="exportNetwork" disabled>Download network JSON</button></div>
+    </div>
+    <div class="panel">
+      <h2>Interbank Exposure Topology</h2>
+      <div id="networkSvg">Run contagion cascade to visualize interbank topology.</div>
+      <div id="networkSummary" class="muted" style="margin-top:10px;font-size:13px"></div>
+    </div>
+  </div>
+  <div class="grid4" id="networkStats"></div>
+  <div class="panel"><h2>Systemic Centrality &amp; Cascade Loss Table</h2><div id="networkTable" class="scroll"></div></div>
+</section>
+
+<section id="montecarlo" class="hidden">
+  <div class="wide">
+    <div class="panel">
+      <h2>Correlated Monte Carlo Systemic VaR / CVaR</h2>
+      <p class="muted">Gaussian copula multi-factor tail-risk engine with interbank spillover across all institutions.</p>
+      <div class="grid">
+        <label>Iterations (200–5000)<input id="mcIter" type="number" min="200" max="5000" step="100" value="2000"></label>
+        <label>Systemic Correlation ρ<input id="mcCorr" type="number" min="0" max="0.95" step="0.05" value="0.45"></label>
+        <label>Interbank LGD<input id="mcLgd" type="number" min="0.1" max="1" step="0.05" value="0.45"></label>
+      </div>
+      <label>Macro Stress Shock (σ)<input id="mcSigma" type="number" min="0" max="4" step="0.25" value="1.5"></label>
+      <div class="row"><button id="runMc">Run Monte Carlo simulation</button><button id="exportMc" disabled>Download VaR JSON</button></div>
+    </div>
+    <div class="panel">
+      <h2>System Loss Distribution Histogram</h2>
+      <div id="mcChart">Run simulation to inspect tail-loss distribution.</div>
+    </div>
+  </div>
+  <div class="grid4" id="mcStats"></div>
+  <div class="panel"><h2>Institution Tail-Distress Ranking</h2><div id="mcTable" class="scroll"></div></div>
+</section>
+
+<section id="stresssuite" class="hidden">
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div><h2>Multi-Regime Basel III Macro Stress-Test Suite</h2><p class="muted" style="margin:0">Evaluates all institutions simultaneously across 5 macro-financial regimes against CET1 (8.0%) and LCR (1.00) thresholds.</p></div>
+      <div class="row"><button id="runStressSuite">Run 5-regime stress suite</button><button id="exportStress" disabled>Download stress evidence JSON</button></div>
+    </div>
+  </div>
+  <div class="panel"><h2>Regime Breach Matrix</h2><div id="stressTable" class="scroll">Run stress suite to populate regime comparisons.</div></div>
+  <div class="panel"><h2>AI Supervisory Playbooks</h2><div id="stressPlaybooks"></div></div>
+</section>
+
+<section id="ledger" class="hidden">
+  <div class="wide">
+    <div class="panel">
+      <h2>ZK-Lite Solvency Attestation</h2>
+      <p class="muted">Generate a Merkle-committed solvency consistency proof for an institution and append it to the hash-chained permissioned ledger.</p>
+      <label>Institution<select id="solvencyBank"></select></label>
+      <div class="row"><button id="runSolvency">Generate solvency proof</button><button id="refreshLedger">Refresh ledger</button></div>
+      <div id="solvencyResult" style="margin-top:14px"></div>
+    </div>
+    <div class="panel">
+      <h2>Permissioned Ledger Status</h2>
+      <div class="grid" id="ledgerStats"></div>
+      <p class="muted" style="font-size:12.5px">Each block links to the previous block's SHA-256 hash and commits to the institution's balance-sheet Merkle root.</p>
+    </div>
+  </div>
+  <div class="panel"><h2>Hash-Chained Attestation Blocks</h2><div id="ledgerTable" class="scroll"></div></div>
+</section>
+
+<section id="twin" class="hidden">
+  <div class="wide">
+    <div class="panel"><h2>Run a stress experiment</h2><label>Initial bank<select id="shock"></select></label><label>Rumor intensity (0–1)<input id="rumor" type="number" min="0" max="1" step="0.05" value="0.85"></label><p class="muted">Uses the scenario selected in Risk overview. Compare identical inputs with AI herding switched on and off.</p><button id="simulate">Run digital twin</button></div>
+    <div class="panel"><h2>Aggregate deposit trajectory</h2><div id="twinChart">Run an experiment to see the comparison.</div><div id="twinSummary"></div></div>
+  </div>
+</section>
+
+<section id="policy" class="hidden">
+  <div class="wide">
+    <div class="panel"><h2>Asymmetric cost model</h2><p class="muted">Enter a hypothetical probability separately from scan scores. Costs share one user-defined unit.</p><div class="grid"><label>Crisis probability<input id="probability" type="number" value="0.35" min="0" max="1" step="0.01"></label><label>Uncertainty ±<input id="uncertainty" type="number" value="0.1" min="0" max="1" step="0.01"></label><label>Audit cost<input id="audit_cost" type="number" value="2" min="0"></label></div><div class="grid"><label>False alarm cost<input id="false_positive" type="number" value="10" min="0"></label><label>Missed crisis cost<input id="false_negative" type="number" value="100" min="0"></label><label>Justified action cost<input id="true_positive" type="number" value="5" min="0"></label><label>Correct inaction cost<input id="true_negative" type="number" value="0" min="0"></label><label>Fiscal overhead<input id="fiscal_cost" type="number" value="0" min="0"></label><label>Moral hazard overhead<input id="moral_hazard_cost" type="number" value="0" min="0"></label></div><label><input id="evidence_verified" type="checkbox">Independent evidence verified</label><label><input id="commitment" type="checkbox">Policy commitment approved</label><label><input id="model_validated" type="checkbox">Probability model independently validated</label><label><input id="data_fresh" type="checkbox" checked>Observations are fresh</label><label><input id="collateral_eligible" type="checkbox">Collateral and facility eligibility reviewed</label><button id="evaluate">Evaluate policy</button></div>
+    <div class="panel"><h2>Expected loss curves</h2><div id="costChart"></div><div id="policySummary"></div></div>
+  </div>
+  <div class="panel"><h2>Validation-set threshold selection</h2><p class="muted">Paste labeled validation predictions. This selects a cutoff and reports Brier score and reliability bins; it does not fit or certify a probability model.</p><label>JSON predictions and outcomes<textarea id="calibration" rows="4">{"probabilities":[0.05,0.15,0.3,0.6,0.8,0.95],"outcomes":[0,0,1,0,1,1]}</textarea></label><button id="calibrate">Compare thresholds</button><pre id="calibrationResult"></pre></div>
+</section>
+
+<section id="reports" class="hidden">
+  <div class="panel"><h2>Import normalized bank reports</h2><p class="muted">Supply consistent units within each row. This parser calculates ratios from your values; imported rows remain separate from the synthetic scan.</p><label>CSV file<input id="csvFile" type="file" accept=".csv,text/csv"></label><label>CSV data<textarea id="csv" rows="7">bank_id,as_of,currency,liquid_assets,stressed_outflows,capital,rwa
+EXAMPLE,2026-09-24,USD,120,100,15,100</textarea></label><button id="import">Validate and calculate</button><pre id="reportResult"></pre></div>
+  <div class="panel"><h2>Enterprise Readiness &amp; Integration Scope</h2><p class="muted">Ready for jurisdictional reporting mappings, institutional SSO/OIDC policies, confidential interbank data feeds, audited zero-knowledge circuits, and external model validation. Contact <a href="mailto:contact@apolloaiglobalcompany.com">contact@apolloaiglobalcompany.com</a> for enterprise integration.</p></div>
+</section>
+
+<footer>
+  <span>Systemic Risk Intelligence Platform · Research &amp; Simulation · No automatic financial actions</span>
+  <span>Customer Support: <a href="mailto:contact@apolloaiglobalcompany.com">contact@apolloaiglobalcompany.com</a> · <a href="/plans">Plans</a> · <a href="/docs">API Docs</a></span>
+</footer>
+</main>
+
 <script>
-const $=id=>document.getElementById(id);let lastScan;const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
-async function api(url,body){const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-SRP-Request':'1'},body:JSON.stringify(body)});if(r.status===401){window.location.replace('/signin');throw Error('Please sign in again.')}const d=await r.json();if(d.code==='plan_required'){window.location.replace('/plans');throw Error(d.detail)}if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail));return d}
+const $=id=>document.getElementById(id);
+let lastScan=null,lastNetwork=null,lastMc=null,lastStress=null;
+const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+async function api(url,body){
+  const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-SRP-Request':'1'},body:JSON.stringify(body)});
+  if(r.status===401){window.location.replace('/signin');throw Error('Please sign in again.')}
+  const d=await r.json();
+  if(d.code==='plan_required'){window.location.replace('/plans');throw Error(d.detail)}
+  if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail));
+  return d;
+}
 function action(id,fn){$(id).onclick=async()=>{try{$('error').textContent='';$(id).disabled=true;await fn()}catch(e){$('error').textContent=e.message}finally{$(id).disabled=false}}}
-function text(tag,value){const el=document.createElement(tag);el.textContent=value;return el}
-function alerts(id,rows){$(id).replaceChildren();if(!rows.length)$(id).append(text('p','No signals in this scenario.'));for(const a of rows){const el=document.createElement('div');el.className='alert';el.append(text('strong',a.title),text('p',a.reason));for(const v of a.recommended_actions||[])el.append(text('p','• '+v));$(id).append(el)}}
-function chart(id,series){const all=series.flatMap(s=>s.values),max=Math.max(1,...all),n=Math.max(...series.map(s=>s.values.length));const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 560 240');svg.setAttribute('role','img');svg.setAttribute('aria-label',series.map(s=>s.name).join(' versus '));series.forEach(s=>{const line=document.createElementNS(ns,'polyline');line.setAttribute('points',s.values.map((v,i)=>`${30+i/(n-1)*510},${205-v/max*180}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke',s.color);line.setAttribute('stroke-width',3);svg.append(line)});$(id).replaceChildren(svg,text('p',series.map(s=>s.name).join(' / ')+' · vertical scale 0–'+fmt(max)))}
-async function scan(){lastScan=await api('/scan?stressed='+$('stress').value);const banks=Object.values(lastScan.banks);$('banksCount').textContent=banks.length;$('riskCount').textContent=lastScan.risk_alerts.length;$('govCount').textContent=lastScan.governance_alerts.length;$('bankRows').replaceChildren();$('shock').replaceChildren();for(const b of banks){const tr=document.createElement('tr');[b.name,fmt(b.assets),fmt(b.capital/b.assets*100)+'%',fmt(b.lcr),fmt(b.uninsured_deposit_share*100)+'%'].forEach(v=>tr.append(text('td',v)));$('bankRows').append(tr);const op=text('option',b.name);op.value=b.bank_id;$('shock').append(op)}alerts('alerts',lastScan.risk_alerts);alerts('governance',lastScan.governance_alerts);$('status').textContent='Local engine connected · '+($('stress').value==='true'?'Stressed':'Baseline')+' synthetic scenario · '+new Date().toLocaleTimeString()}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hidden',s.id!==b.dataset.tab));document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b))});action('signout',async()=>{await api('/auth/signout',{});window.location.replace('/signin')});action('scan',scan);action('export',()=>{if(!lastScan)throw Error('Run a scan first');const url=URL.createObjectURL(new Blob([JSON.stringify(lastScan,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='systemic-risk-scan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
-action('simulate',async()=>{const d=await api('/twin',{shocked_bank:$('shock').value,rumor:Number($('rumor').value),stressed:$('stress').value==='true'});const totals=s=>{const t={};s.steps.forEach(v=>t[v.t]=(t[v.t]||0)+v.deposits);return Object.values(t)};chart('twinChart',[{name:'AI enabled (mint)',values:totals(d.with_ai),color:'#75dfc4'},{name:'AI disabled (amber)',values:totals(d.without_ai),color:'#efbb74'}]);$('twinSummary').replaceChildren(text('p','Failed with AI: '+(d.with_ai.failed_banks.join(', ')||'none')),text('p','Failed without AI: '+(d.without_ai.failed_banks.join(', ')||'none')))});
+function text(tag,value,cls){const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el}
+function downloadJson(obj,filename){if(!obj)return;const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function makeTable(containerId,headers,rows){
+  const t=document.createElement('table'),thead=document.createElement('thead'),hr=document.createElement('tr');
+  headers.forEach(h=>hr.append(text('th',h)));thead.append(hr);t.append(thead);
+  const tbody=document.createElement('tbody');
+  rows.forEach(r=>{const tr=document.createElement('tr');r.forEach(c=>{const td=document.createElement('td');if(c instanceof Node)td.append(c);else td.textContent=c;tr.append(td)});tbody.append(tr)});
+  t.append(tbody);$(containerId).replaceChildren(t);
+}
+function makeStats(containerId,items){
+  $(containerId).replaceChildren();
+  items.forEach(([label,val])=>{const d=document.createElement('div');d.className='stat';d.append(document.createTextNode(label),text('b',val));$(containerId).append(d)});
+}
+function alerts(id,rows){
+  $(id).replaceChildren();
+  if(!rows.length)$(id).append(text('p','No signals in this scenario.'));
+  for(const a of rows){const el=document.createElement('div');el.className='alert';el.append(text('strong',a.title),text('p',a.reason));for(const v of a.recommended_actions||[])el.append(text('p','• '+v));$(id).append(el)}
+}
+function chart(id,series){
+  const all=series.flatMap(s=>s.values),max=Math.max(1,...all),n=Math.max(2,...series.map(s=>s.values.length));
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 560 240');svg.setAttribute('role','img');svg.setAttribute('aria-label',series.map(s=>s.name).join(' versus '));
+  series.forEach(s=>{const line=document.createElementNS(ns,'polyline');const denom=Math.max(1,s.values.length-1);line.setAttribute('points',s.values.map((v,i)=>`${30+i/denom*510},${205-v/max*180}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke',s.color);line.setAttribute('stroke-width',3);svg.append(line)});
+  $(id).replaceChildren(svg,text('p',series.map(s=>s.name).join(' / ')+' · vertical scale 0–'+fmt(max)));
+}
+function barChart(id,bins){
+  const maxC=Math.max(1,...bins.map(b=>b.count));
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 560 240');svg.setAttribute('role','img');svg.setAttribute('aria-label','Monte Carlo loss histogram');
+  const w=500/Math.max(1,bins.length);
+  bins.forEach((b,i)=>{
+    const h=b.count/maxC*180;
+    const rect=document.createElementNS(ns,'rect');
+    rect.setAttribute('x',30+i*w+2);rect.setAttribute('y',205-h);rect.setAttribute('width',Math.max(4,w-5));rect.setAttribute('height',h);
+    rect.setAttribute('rx',3);rect.setAttribute('fill',i>=bins.length-2?'#ff7e79':'#73dcc4');
+    svg.append(rect);
+  });
+  const first=bins[0]?.bin_start??0,last=bins[bins.length-1]?.bin_end??0;
+  $(id).replaceChildren(svg,text('p','Loss bins from '+fmt(first)+' to '+fmt(last)+' · red bars = extreme tail'));
+}
+function renderNetworkGraph(data){
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 560 280');svg.setAttribute('role','img');svg.setAttribute('aria-label','Interbank exposure network');
+  const cx=280,cy=140,r=102,nodes=data.nodes,pos={};
+  nodes.forEach((n,i)=>{const a=-Math.PI/2+2*Math.PI*i/Math.max(1,nodes.length);pos[n.bank_id]={x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});
+  data.edges.forEach(e=>{
+    const p1=pos[e.lender],p2=pos[e.borrower];if(!p1||!p2)return;
+    const line=document.createElementNS(ns,'line');
+    line.setAttribute('x1',p1.x);line.setAttribute('y1',p1.y);line.setAttribute('x2',p2.x);line.setAttribute('y2',p2.y);
+    line.setAttribute('stroke',e.triggered?'#ff7e79':'#365568');line.setAttribute('stroke-width',e.triggered?2.6:1.4);line.setAttribute('opacity',e.triggered?0.9:0.55);
+    svg.append(line);
+  });
+  const colors={initial_default:'#ff6b6b',cascade_failed:'#ff9f43',stressed:'#f1be75',resilient:'#73dcc4'};
+  nodes.forEach(n=>{
+    const p=pos[n.bank_id];
+    const c=document.createElementNS(ns,'circle');
+    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',24);
+    c.setAttribute('fill','#0c1720');c.setAttribute('stroke',colors[n.status]||'#73dcc4');c.setAttribute('stroke-width',3.5);
+    svg.append(c);
+    const t=document.createElementNS(ns,'text');
+    t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');t.setAttribute('fill','#e9f5fb');t.setAttribute('font-size','12');t.setAttribute('font-weight','700');
+    t.textContent=n.bank_id;svg.append(t);
+  });
+  $('networkSvg').replaceChildren(svg);
+  $('networkSummary').textContent='Red = initial default · Orange = cascade default · Amber = stressed · Mint = resilient · Density '+data.summary.network_density;
+}
+
+async function scan(){
+  lastScan=await api('/scan?stressed='+$('stress').value);
+  const banks=Object.values(lastScan.banks);
+  $('banksCount').textContent=banks.length;$('riskCount').textContent=lastScan.risk_alerts.length;$('govCount').textContent=lastScan.governance_alerts.length;
+  $('bankRows').replaceChildren();$('shock').replaceChildren();$('solvencyBank').replaceChildren();$('networkDefaults').replaceChildren();
+  banks.forEach((b,idx)=>{
+    const tr=document.createElement('tr');
+    [b.name,fmt(b.assets),fmt(b.capital/b.assets*100)+'%',fmt(b.lcr),fmt(b.uninsured_deposit_share*100)+'%',b.vendor_ai||'—'].forEach(v=>tr.append(text('td',v)));
+    $('bankRows').append(tr);
+    const op=text('option',b.name+' ('+b.bank_id+')');op.value=b.bank_id;$('shock').append(op);
+    const op2=text('option',b.name+' ('+b.bank_id+')');op2.value=b.bank_id;$('solvencyBank').append(op2);
+    const lbl=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.value=b.bank_id;if(idx===0)cb.checked=true;
+    lbl.append(cb,document.createTextNode(b.bank_id+' · '+b.name));$('networkDefaults').append(lbl);
+  });
+  alerts('alerts',lastScan.risk_alerts);alerts('governance',lastScan.governance_alerts);
+  $('status').textContent='Engine connected · '+($('stress').value==='true'?'Stressed':'Baseline')+' scenario · '+new Date().toLocaleTimeString();
+}
+
+async function runNetwork(){
+  const selected=[...$('networkDefaults').querySelectorAll('input:checked')].map(i=>i.value);
+  if(!selected.length)throw Error('Select at least one initial defaulting institution.');
+  const d=await api('/advanced/network',{stressed:$('stress').value==='true',initial_failed:selected,lgd:Number($('netLgd').value)});
+  lastNetwork=d;$('exportNetwork').disabled=false;
+  renderNetworkGraph(d);
+  makeStats('networkStats',[
+    ['Total Cascade Loss',fmt(d.summary.total_cascade_loss)],
+    ['Failed Institutions',String(d.summary.failed_count)],
+    ['Cascade Spillovers',String(d.summary.cascade_default_count)],
+    ['Interbank Exposures',fmt(d.summary.total_exposures)],
+  ]);
+  makeTable('networkTable',['Bank','Name','Systemic Score','Capital','Cascade Loss','Remaining Capital','Status'],
+    d.nodes.map(n=>[n.bank_id,n.name,n.systemic_score.toFixed(4),fmt(n.capital),fmt(n.cascade_loss),fmt(n.remaining_capital),text('span',n.status.replace('_',' '),'badge '+(n.status==='resilient'?'pass':n.status==='stressed'?'warning':'critical'))])
+  );
+}
+
+async function runMc(){
+  const d=await api('/advanced/monte-carlo',{stressed:$('stress').value==='true',iterations:Number($('mcIter').value),correlation:Number($('mcCorr').value),lgd:Number($('mcLgd').value),macro_shock_sigma:Number($('mcSigma').value)});
+  lastMc=d;$('exportMc').disabled=false;
+  barChart('mcChart',d.histogram);
+  makeStats('mcStats',[
+    ['95% Systemic VaR',fmt(d.metrics.var_95)],
+    ['99% Systemic VaR',fmt(d.metrics.var_99)],
+    ['99% Expected Shortfall',fmt(d.metrics.cvar_99)],
+    ['Cascade Prob (≥2 banks)',d.metrics.prob_systemic_cascade_pct+'%'],
+  ]);
+  makeTable('mcTable',['Bank','Institution','Default Prob','Expected Loss','99% Tail Loss','Capital Buffer'],
+    d.bank_distress.map(b=>[b.bank_id,b.name,b.default_prob_pct+'%',fmt(b.expected_loss),fmt(b.var_99_loss),fmt(b.capital)])
+  );
+}
+
+async function runStressSuite(){
+  const d=await api('/advanced/stress-suite',{seed:7});
+  lastStress=d;$('exportStress').disabled=false;
+  makeTable('stressTable',['Macro Regime','VIX','Rate Shock','Asset Haircut','CET1 Breaches','LCR Breaches','Capital Shortfall','Status'],
+    d.regimes.map(r=>[r.name,String(r.vix),'+'+r.rate_shock_bps+' bps',r.asset_haircut_pct+'%',String(r.cet1_breaches),String(r.lcr_breaches),fmt(r.capital_shortfall),text('span',r.severity.toUpperCase(),'badge '+r.severity)])
+  );
+  $('stressPlaybooks').replaceChildren();
+  d.playbooks.forEach(p=>{
+    const el=document.createElement('div');el.className='alert '+(p.priority==='HIGH'?'high':p.priority==='LOW'?'ok':'');
+    el.append(text('strong',p.regime+' — Priority: '+p.priority));
+    p.actions.forEach(a=>el.append(text('p','• '+a)));
+    $('stressPlaybooks').append(el);
+  });
+}
+
+async function refreshLedger(){
+  const d=await api('/advanced/ledger');
+  makeStats('ledgerStats',[
+    ['Ledger Height',String(d.height)],
+    ['Chain Integrity',d.chain_valid?'VERIFIED':'INVALID'],
+    ['Attestation Blocks',String(Math.max(0,d.height-1))],
+  ]);
+  makeTable('ledgerTable',['Block #','Timestamp','Bank','Merkle Root','Block Hash'],
+    d.blocks.map(b=>[String(b.index),b.timestamp||'genesis',b.payload?.bank_id||'GENESIS',(b.payload?.merkle_root||'—').slice(0,18)+'…',(b.block_hash||'').slice(0,20)+'…'])
+  );
+}
+
+async function runSolvency(){
+  const bid=$('solvencyBank').value;if(!bid)throw Error('Select an institution first.');
+  const d=await api('/solvency/'+encodeURIComponent(bid)+'?stressed='+$('stress').value,{});
+  const el=document.createElement('div');el.className='alert '+(d.verified&&d.chain_valid?'ok':'high');
+  el.append(text('strong','Proof '+ (d.verified?'VERIFIED':'FAILED') +' · Block #'+d.block.index+' · Bank '+d.proof.bank_id),text('p','Merkle Root: '+d.proof.merkle_root),text('p','Chain Valid: '+d.chain_valid+' · '+d.verification_scope));
+  $('solvencyResult').replaceChildren(el);
+  await refreshLedger();
+}
+
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hidden',s.id!==b.dataset.tab));
+  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
+  if(b.dataset.tab==='ledger')refreshLedger().catch(e=>$('error').textContent=e.message);
+});
+$('stress').onchange=()=>scan().catch(e=>$('error').textContent=e.message);
+action('signout',async()=>{await api('/auth/signout',{});window.location.replace('/signin')});
+action('scan',scan);
+action('export',()=>{if(!lastScan)throw Error('Run a scan first');downloadJson(lastScan,'systemic-risk-scan.json')});
+action('runNetwork',runNetwork);
+action('exportNetwork',()=>downloadJson(lastNetwork,'interbank-contagion-network.json'));
+action('runMc',runMc);
+action('exportMc',()=>downloadJson(lastMc,'monte-carlo-systemic-var.json'));
+action('runStressSuite',runStressSuite);
+action('exportStress',()=>downloadJson(lastStress,'macro-stress-suite-evidence.json'));
+action('runSolvency',runSolvency);
+action('refreshLedger',refreshLedger);
+
+action('simulate',async()=>{
+  const d=await api('/twin',{shocked_bank:$('shock').value,rumor:Number($('rumor').value),stressed:$('stress').value==='true'});
+  const totals=s=>{const t={};s.steps.forEach(v=>t[v.t]=(t[v.t]||0)+v.deposits);return Object.values(t)};
+  chart('twinChart',[{name:'AI enabled (mint)',values:totals(d.with_ai),color:'#75dfc4'},{name:'AI disabled (amber)',values:totals(d.without_ai),color:'#efbb74'}]);
+  $('twinSummary').replaceChildren(text('p','Failed with AI: '+(d.with_ai.failed_banks.join(', ')||'none')),text('p','Failed without AI: '+(d.without_ai.failed_banks.join(', ')||'none')),text('p','Peak panic (with AI): '+fmt(d.with_ai.peak_panic)+' · (without AI): '+fmt(d.without_ai.peak_panic)));
+});
 function costs(){return Object.fromEntries(['false_positive','false_negative','true_positive','true_negative','fiscal_cost','moral_hazard_cost'].map(k=>[k,Number($(k).value)]))}
-async function policy(){const body={costs:costs()};['probability','uncertainty','audit_cost'].forEach(k=>body[k]=Number($(k).value));['evidence_verified','commitment','model_validated','data_fresh','collateral_eligible'].forEach(k=>body[k]=$(k).checked);const d=await api('/policy/evaluate',body);chart('costChart',[{name:'Intervention (mint)',values:d.curve.map(x=>x.intervention),color:'#75dfc4'},{name:'Inaction (amber)',values:d.curve.map(x=>x.inaction),color:'#efbb74'}]);$('policySummary').replaceChildren(text('h3','Protocol: '+d.protocol.replaceAll('_',' ')),text('p','Probability axis: 0–1 · Crossover: '+(d.threshold===null?'none in [0,1]':fmt(d.threshold*100)+'%')+' · Direction: '+d.threshold_direction),text('p','Expected action loss '+fmt(d.intervention_loss)+' / inaction loss '+fmt(d.inaction_loss)),text('p','Uncertainty crosses decision boundary: '+(d.ambiguous?'yes':'no')),text('p','Audit value upper bound: '+fmt(d.audit_value_upper_bound)),text('p','Review requirements: '+(d.blockers.join('; ')||'Human authorization remains required')),text('p','No intervention is executed.'))}
-action('evaluate',policy);action('calibrate',async()=>{const body=JSON.parse($('calibration').value);body.costs=costs();$('calibrationResult').textContent=JSON.stringify(await api('/policy/calibrate',body),null,2)});$('csvFile').onchange=async()=>{if($('csvFile').files[0])$('csv').value=await $('csvFile').files[0].text()};action('import',async()=>{$('reportResult').textContent=JSON.stringify(await api('/reports/import',{csv:$('csv').value}),null,2)});Promise.all([scan(),policy()]).catch(e=>{$('error').textContent=e.message;$('status').textContent='Local engine unavailable'});
-</script></html>
+async function policy(){
+  const body={costs:costs()};['probability','uncertainty','audit_cost'].forEach(k=>body[k]=Number($(k).value));
+  ['evidence_verified','commitment','model_validated','data_fresh','collateral_eligible'].forEach(k=>body[k]=$(k).checked);
+  const d=await api('/policy/evaluate',body);
+  chart('costChart',[{name:'Intervention (mint)',values:d.curve.map(x=>x.intervention),color:'#75dfc4'},{name:'Inaction (amber)',values:d.curve.map(x=>x.inaction),color:'#efbb74'}]);
+  $('policySummary').replaceChildren(text('h3','Protocol: '+d.protocol.replaceAll('_',' ')),text('p','Probability axis: 0–1 · Crossover: '+(d.threshold===null?'none in [0,1]':fmt(d.threshold*100)+'%')+' · Direction: '+d.threshold_direction),text('p','Expected action loss '+fmt(d.intervention_loss)+' / inaction loss '+fmt(d.inaction_loss)),text('p','Uncertainty crosses decision boundary: '+(d.ambiguous?'yes':'no')),text('p','Audit value upper bound: '+fmt(d.audit_value_upper_bound)),text('p','Review requirements: '+(d.blockers.join('; ')||'Human authorization remains required')),text('p','No intervention is executed.'));
+}
+action('evaluate',policy);
+action('calibrate',async()=>{const body=JSON.parse($('calibration').value);body.costs=costs();$('calibrationResult').textContent=JSON.stringify(await api('/policy/calibrate',body),null,2)});
+$('csvFile').onchange=async()=>{if($('csvFile').files[0])$('csv').value=await $('csvFile').files[0].text()};
+action('import',async()=>{$('reportResult').textContent=JSON.stringify(await api('/reports/import',{csv:$('csv').value}),null,2)});
 
-
+Promise.all([scan(),policy(),runStressSuite(),refreshLedger()]).then(()=>runNetwork()).catch(e=>{$('error').textContent=e.message;$('status').textContent='Engine error — check connection'});
+</script></body></html>

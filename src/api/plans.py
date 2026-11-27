@@ -8,9 +8,9 @@ from src.api.auth import database, ROOT
 
 router = APIRouter(tags=['Customer plans'])
 PLANS = {
-    'professional': {'id':'professional', 'name':'Professional', 'monthly_price_usd':999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/test_dRmbIT7ds5hPbTheIK2oE0l'},
-    'bank': {'id':'bank', 'name':'Bank', 'monthly_price_usd':4999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/test_bJe4grdBQ6lT7D18km2oE0j'},
-    'enterprise': {'id':'enterprise', 'name':'Financial Enterprises', 'monthly_price_usd':9999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/test_6oUaEPfJYh0xaPd8km2oE0k'},
+    'professional': {'id':'professional', 'name':'Professional', 'monthly_price_usd':999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/fZucMX69o6lT8H5fMO2oE10'},
+    'bank': {'id':'bank', 'name':'Bank', 'monthly_price_usd':4999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/3cI3cnbtIdOl2iH9oq2oE0Z'},
+    'enterprise': {'id':'enterprise', 'name':'Financial Enterprises', 'monthly_price_usd':9999, 'currency':'USD', 'interval':'month', 'stripe_payment_link':'https://buy.stripe.com/14A00b41g6lTf5t0RU2oE0Y'},
 }
 
 def selected_plan(user_id):

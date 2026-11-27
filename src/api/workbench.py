@@ -18,12 +18,17 @@ def entry(request: Request):
 @router.get('/signin', include_in_schema=False)
 def signin_page(request: Request):
     if request.state.user:
-        return RedirectResponse('/dashboard' if request.state.user.get('owner_email') else '/plans', status_code=303)
+        from src.api.plans import selected_plan
+        return RedirectResponse('/dashboard' if request.state.user.get('owner_email') or selected_plan(request.state.user['id']) else '/plans', status_code=303)
     return FileResponse(WEB / 'signin.html')
 
 @router.get('/dashboard', include_in_schema=False)
 def dashboard():
     return FileResponse(WEB / 'index.html')
+
+@router.get('/reset-password', include_in_schema=False)
+def reset_password_page():
+    return FileResponse(WEB / 'reset-password.html')
 
 @router.post('/policy/evaluate')
 def policy(req: PolicyRequest):

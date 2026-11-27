@@ -110,3 +110,6 @@ app.include_router(enterprise_router)
 
 from src.api.inquiry import router as inquiry_router
 app.include_router(inquiry_router)
+
+from src.api.advanced import router as advanced_router
+app.include_router(advanced_router)

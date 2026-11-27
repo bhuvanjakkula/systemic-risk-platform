@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from tests import test_auth
@@ -87,6 +89,21 @@ class NewFeaturesTests(unittest.TestCase):
         # Old password rejected, new password works
         self.assertEqual(self.client.post('/auth/signin', json={'email': email, 'password': old_pw}).status_code, 401)
         self.assertEqual(self.client.post('/auth/signin', json={'email': email, 'password': new_pw}).status_code, 200)
+
+    def test_forgot_password_works_on_ephemeral_vercel_serverless(self):
+        email = 'techbhuvanj@gmail.com'
+        new_pw = 'Cloud-Recovered-Pass-2026!'
+        with patch.dict(os.environ, {'VERCEL': '1'}):
+            r_forgot = self.client.post('/auth/forgot-password', json={'email': email})
+            self.assertEqual(r_forgot.status_code, 200)
+            token = parse_qs(urlparse(r_forgot.json()['reset_link']).query)['token'][0]
+            self.assertEqual(self.client.get('/auth/reset-password/verify', params={'token': token}).status_code, 200)
+            r_reset = self.client.post('/auth/reset-password', json={
+                'token': token, 'new_password': new_pw, 'confirm_password': new_pw
+            })
+            self.assertEqual(r_reset.status_code, 200)
+            # User can immediately sign in with their newly set password
+            self.assertEqual(self.client.post('/auth/signin', json={'email': email, 'password': new_pw}).status_code, 200)
 
     def test_advanced_technologies_endpoints(self):
         # Require auth

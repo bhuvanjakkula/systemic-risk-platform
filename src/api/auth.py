@@ -1,8 +1,10 @@
 """Local mobile/password accounts and revocable, opaque sessions."""
+import base64
 from contextlib import contextmanager
 from email.message import EmailMessage
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import re
@@ -239,9 +241,44 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    token: SecretStr = Field(min_length=20, max_length=128)
+    token: SecretStr = Field(min_length=20, max_length=512)
     new_password: SecretStr = Field(min_length=12, max_length=128)
     confirm_password: SecretStr = Field(min_length=12, max_length=128)
+
+
+def _is_ephemeral_cloud() -> bool:
+    return bool(os.environ.get('VERCEL') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME'))
+
+
+def _reset_signing_key() -> bytes:
+    seed = os.environ.get('SRP_SECRET_KEY') or os.environ.get('VERCEL_PROJECT_ID') or 'srp-reset-v1-signing-key'
+    return hashlib.sha256(seed.encode('utf-8')).digest()
+
+
+def _issue_signed_reset_token(email: str, expires_at: int) -> str:
+    payload = json.dumps({'e': email, 'x': expires_at, 'n': secrets.token_hex(8)}, separators=(',', ':')).encode('utf-8')
+    b64 = base64.urlsafe_b64encode(payload).decode('ascii').rstrip('=')
+    sig = hmac.new(_reset_signing_key(), b64.encode('ascii'), hashlib.sha256).hexdigest()[:32]
+    return f'{b64}.{sig}'
+
+
+def _verify_signed_reset_token(token: str):
+    if '.' not in token:
+        return None
+    b64, sig = token.rsplit('.', 1)
+    expected = hmac.new(_reset_signing_key(), b64.encode('ascii'), hashlib.sha256).hexdigest()[:32]
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        padded = b64 + '=' * (-len(b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode('ascii')).decode('utf-8'))
+        email = str(data.get('e', '')).strip().lower()
+        exp = int(data.get('x', 0))
+        if not email or '@' not in email or exp <= int(time.time()):
+            return None
+        return {'email': email, 'expires_at': exp}
+    except Exception:
+        return None
 
 
 def _send_reset_email(to_email: str, reset_link: str) -> bool:
@@ -275,17 +312,21 @@ def _send_reset_email(to_email: str, reset_link: str) -> bool:
 def forgot_password(body: ForgotPasswordRequest, request: Request):
     throttle(request, 'reset:' + body.email)
     with database() as db:
-        row = db.execute('SELECT id, mobile FROM users WHERE mobile=?', (body.email,)).fetchone()
-    if not row:
+        row = db.execute('SELECT id, mobile FROM users WHERE LOWER(mobile)=?', (body.email,)).fetchone()
+    if not row and not _is_ephemeral_cloud():
         raise HTTPException(404, 'No registered account was found for that email address. Please check the email or create an account.')
-    token = secrets.token_urlsafe(32)
     now = int(time.time())
     expires_at = now + RESET_TOKEN_SECONDS
+    token = _issue_signed_reset_token(body.email, expires_at)
+    uid = row['id'] if row else 0
     with database() as db:
-        db.execute('DELETE FROM password_resets WHERE user_id=? OR expires_at <= ?', (row['id'], now))
+        if uid:
+            db.execute('DELETE FROM password_resets WHERE user_id=? OR expires_at <= ?', (uid, now))
+        else:
+            db.execute('DELETE FROM password_resets WHERE email=? OR expires_at <= ?', (body.email, now))
         db.execute(
             'INSERT INTO password_resets(token_hash, user_id, email, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)',
-            (fingerprint(token), row['id'], body.email, expires_at),
+            (fingerprint(token), uid, body.email, expires_at),
         )
     proto = request.headers.get('x-forwarded-proto') or request.url.scheme
     host = request.headers.get('x-forwarded-host') or request.url.netloc
@@ -308,16 +349,22 @@ def forgot_password(body: ForgotPasswordRequest, request: Request):
 
 @router.get('/reset-password/verify')
 def verify_reset_token(token: str):
-    if not token or len(token) < 20 or len(token) > 128:
+    if not token or len(token) < 20 or len(token) > 512:
         raise HTTPException(400, 'This password update link is invalid or incomplete.')
+    token_hash = fingerprint(token)
     with database() as db:
         row = db.execute(
             'SELECT email, expires_at, used_at FROM password_resets WHERE token_hash=?',
-            (fingerprint(token),),
+            (token_hash,),
         ).fetchone()
-    if not row or row['used_at'] is not None or row['expires_at'] <= int(time.time()):
-        raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
-    return {'valid': True, 'email': row['email']}
+    if row:
+        if row['used_at'] is not None or row['expires_at'] <= int(time.time()):
+            raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+        return {'valid': True, 'email': row['email']}
+    signed = _verify_signed_reset_token(token)
+    if signed:
+        return {'valid': True, 'email': signed['email']}
+    raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
 
 
 @router.post('/reset-password')
@@ -327,28 +374,51 @@ def reset_password(body: ResetPasswordRequest, request: Request):
     confirm_pw = body.confirm_password.get_secret_value()
     if not hmac.compare_digest(new_pw, confirm_pw):
         raise HTTPException(422, 'New password and confirmation password do not match.')
-    token_hash = fingerprint(body.token.get_secret_value())
+    raw_token = body.token.get_secret_value()
+    token_hash = fingerprint(raw_token)
     now = int(time.time())
     encoded = password_hash(new_pw)
+    signed = _verify_signed_reset_token(raw_token)
     with database() as db:
         db.execute('BEGIN IMMEDIATE')
         row = db.execute(
-            'SELECT user_id, email FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at>?',
-            (token_hash, now),
+            'SELECT user_id, email, expires_at, used_at FROM password_resets WHERE token_hash=?',
+            (token_hash,),
         ).fetchone()
-        if not row:
+        if row:
+            if row['used_at'] is not None or row['expires_at'] <= now:
+                raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+            consumed = db.execute(
+                'UPDATE password_resets SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?',
+                (now, token_hash, now),
+            )
+            if consumed.rowcount != 1:
+                raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
+            email = row['email']
+        elif signed:
+            email = signed['email']
+            db.execute(
+                'INSERT INTO password_resets(token_hash, user_id, email, expires_at, used_at) VALUES (?, 0, ?, ?, ?)',
+                (token_hash, email, signed['expires_at'], now),
+            )
+        else:
             raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
-        consumed = db.execute(
-            'UPDATE password_resets SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?',
-            (now, token_hash, now),
-        )
-        if consumed.rowcount != 1:
-            raise HTTPException(400, 'This password update link is invalid, expired, or already used.')
-        db.execute('UPDATE users SET password_hash=? WHERE id=?', (encoded, row['user_id']))
-        db.execute('DELETE FROM sessions WHERE user_id=?', (row['user_id'],))
+
+        user_row = db.execute('SELECT id FROM users WHERE LOWER(mobile)=?', (email,)).fetchone()
+        if user_row:
+            uid = user_row['id']
+            db.execute('UPDATE users SET password_hash=? WHERE id=?', (encoded, uid))
+            db.execute('DELETE FROM sessions WHERE user_id=?', (uid,))
+        elif _is_ephemeral_cloud():
+            db.execute(
+                'INSERT INTO users(mobile, password_hash, created_at) VALUES (?, ?, ?)',
+                (email, encoded, now),
+            )
+        else:
+            raise HTTPException(404, 'No registered account was found for that email address.')
     return {
         'ok': True,
-        'email': row['email'],
+        'email': email,
         'message': 'Your password has been updated. Please sign in with your new password.',
         'redirect': '/signin',
     }
